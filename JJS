@@ -1,0 +1,220 @@
+-- FPS Boost con Rayfield UI
+-- Jujutsu Shenanigans
+
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "JJS - FPS Boost",
+    LoadingTitle = "JJS Optimizer",
+    LoadingSubtitle = "by script",
+    Theme = "Default",
+    DisableRayfieldPrompts = false,
+    DisableBuildWarnings = false,
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "JJS_FPSBoost",
+        FileName = "config"
+    },
+    KeySystem = false,
+})
+
+-- ══════════════════════════════
+--         SERVICIOS
+-- ══════════════════════════════
+local Players       = game:GetService("Players")
+local Lighting      = game:GetService("Lighting")
+local LocalPlayer   = Players.LocalPlayer
+
+-- ══════════════════════════════
+--         VARIABLES
+-- ══════════════════════════════
+local particleConnection = nil
+
+-- ══════════════════════════════
+--           TAB
+-- ══════════════════════════════
+local Tab = Window:CreateTab("⚡ FPS Boost", 4483362458)
+
+-- ── FPS Cap ──────────────────
+Tab:CreateSection("FPS Cap")
+
+Tab:CreateSlider({
+    Name = "FPS Límite",
+    Range = {30, 240},
+    Increment = 10,
+    Suffix = " FPS",
+    CurrentValue = 60,
+    Flag = "FPSCap",
+    Callback = function(value)
+        pcall(function()
+            setfpscap(value)
+        end)
+    end,
+})
+
+-- ── Iluminación ──────────────
+Tab:CreateSection("Iluminación")
+
+Tab:CreateToggle({
+    Name = "Desactivar Sombras",
+    CurrentValue = false,
+    Flag = "DisableShadows",
+    Callback = function(state)
+        Lighting.GlobalShadows = not state
+    end,
+})
+
+Tab:CreateToggle({
+    Name = "Eliminar Blur / Bloom / Sun Rays",
+    CurrentValue = false,
+    Flag = "DisableEffects",
+    Callback = function(state)
+        for _, effect in ipairs(Lighting:GetChildren()) do
+            if effect:IsA("BlurEffect")
+            or effect:IsA("SunRaysEffect")
+            or effect:IsA("ColorCorrectionEffect")
+            or effect:IsA("BloomEffect")
+            or effect:IsA("DepthOfFieldEffect") then
+                effect.Enabled = not state
+            end
+        end
+    end,
+})
+
+Tab:CreateToggle({
+    Name = "Desactivar Niebla (Fog)",
+    CurrentValue = false,
+    Flag = "DisableFog",
+    Callback = function(state)
+        if state then
+            Lighting.FogEnd   = 100000
+            Lighting.FogStart = 100000
+        else
+            Lighting.FogEnd   = 1000
+            Lighting.FogStart = 0
+        end
+    end,
+})
+
+-- ── Partículas ───────────────
+Tab:CreateSection("Partículas & Efectos")
+
+Tab:CreateToggle({
+    Name = "Desactivar Partículas",
+    CurrentValue = false,
+    Flag = "DisableParticles",
+    Callback = function(state)
+        -- Aplicar a todo el workspace actual
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("ParticleEmitter") then
+                v.Enabled = not state
+                if state then v.Rate = 0 end
+            elseif v:IsA("Trail")
+                or v:IsA("Smoke")
+                or v:IsA("Fire")
+                or v:IsA("Sparkles") then
+                v.Enabled = not state
+            end
+        end
+
+        -- Conectar/desconectar listener para objetos nuevos
+        if state then
+            particleConnection = workspace.DescendantAdded:Connect(function(obj)
+                if obj:IsA("ParticleEmitter") then
+                    obj.Rate    = 0
+                    obj.Enabled = false
+                elseif obj:IsA("Trail")
+                    or obj:IsA("Smoke")
+                    or obj:IsA("Fire")
+                    or obj:IsA("Sparkles") then
+                    obj.Enabled = false
+                end
+            end)
+        else
+            if particleConnection then
+                particleConnection:Disconnect()
+                particleConnection = nil
+            end
+        end
+    end,
+})
+
+-- ── Calidad de Render ─────────
+Tab:CreateSection("Calidad de Render")
+
+Tab:CreateToggle({
+    Name = "Calidad Mínima (Level 1)",
+    CurrentValue = false,
+    Flag = "MinQuality",
+    Callback = function(state)
+        pcall(function()
+            if state then
+                settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+            else
+                settings().Rendering.QualityLevel = Enum.QualityLevel.Level10
+            end
+        end)
+    end,
+})
+
+-- ── Botón: Aplicar Todo ───────
+Tab:CreateSection("Aplicar Todo")
+
+Tab:CreateButton({
+    Name = "⚡ Activar TODO el FPS Boost",
+    Callback = function()
+        -- Sombras
+        Lighting.GlobalShadows = false
+
+        -- Efectos de iluminación
+        for _, effect in ipairs(Lighting:GetChildren()) do
+            if effect:IsA("BlurEffect")
+            or effect:IsA("SunRaysEffect")
+            or effect:IsA("ColorCorrectionEffect")
+            or effect:IsA("BloomEffect")
+            or effect:IsA("DepthOfFieldEffect") then
+                effect.Enabled = false
+            end
+        end
+
+        -- Fog
+        Lighting.FogEnd   = 100000
+        Lighting.FogStart = 100000
+
+        -- Partículas
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("ParticleEmitter") then
+                v.Enabled = false
+                v.Rate    = 0
+            elseif v:IsA("Trail")
+                or v:IsA("Smoke")
+                or v:IsA("Fire")
+                or v:IsA("Sparkles") then
+                v.Enabled = false
+            end
+        end
+
+        -- Calidad mínima
+        pcall(function()
+            settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        end)
+
+        -- FPS cap máximo
+        pcall(function() setfpscap(240) end)
+
+        Rayfield:Notify({
+            Title   = "FPS Boost",
+            Content = "✅ Todo activado correctamente",
+            Duration = 3,
+        })
+    end,
+})
+
+-- Notificación inicial
+Rayfield:Notify({
+    Title   = "JJS FPS Boost",
+    Content = "UI cargada correctamente ⚡",
+    Duration = 4,
+})
+
+Rayfield:LoadConfiguration()
